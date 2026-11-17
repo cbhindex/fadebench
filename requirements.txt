@@ -1,0 +1,68 @@
+# ---------------------------------------------------------------------------
+# "fadebench" environment — Python 3.10, CUDA 12 system (see environment.yml).
+#
+# Runs the in-repo pipeline except WSI registration: colour normalisation, ROI
+# loading, ROI reconstruction, StainNet inference, foundation-model embeddings,
+# every analysis/ script, evaluation and the figures.
+#
+# Two stages keep their own environment because their pins are incompatible
+# with this stack (see README → Installation):
+#   * registration.py  -> `valis`   env (valis-wsi 1.2.0 requires torch>=2.7.1,
+#                                         scikit-image>=0.24 and Pillow>=10.3,
+#                                         pins opencv-contrib-python-headless
+#                                         4.9.0.80 and adds a Java bridge:
+#                                         jpype1, scyjava)
+#   * CellViT (external) -> its own  env (pinned torch 2.2.1+cu121 / timm 1.0.8)
+# ---------------------------------------------------------------------------
+
+# --- core scientific stack ---
+numpy==1.23.5
+pandas==2.2.3
+scipy==1.10.1
+scikit-image==0.19.3
+shapely==2.0.7
+h5py==3.13.0
+Pillow==9.4.0
+opencv-python==4.11.0.86
+tifffile==2025.5.10
+tqdm==4.65.2
+
+# --- plotting (figures) ---
+matplotlib==3.10.1
+seaborn==0.13.2
+
+# --- deep-learning stack ---
+torch==2.6.0
+torchvision==0.21.0
+
+# --- stain normalisation (colour_normalisation.py) ---
+torch-staintools==1.0.4
+
+# --- foundation-model embeddings (analysis/extract_embeddings.py) ---
+timm==0.9.16
+transformers==4.49.0
+huggingface-hub==0.29.3
+
+# --- WSI / slide & ROI I/O ---
+cucim==23.10.0
+cupy-cuda12x==13.5.1
+openslide-python==1.4.1
+openslide-bin==4.0.0.6
+pyvips==3.1.1
+pyvips-binary==8.18.3          # bundles the native libvips the pip `pyvips` needs
+
+# --- Trident dependency, pinned here so installing Trident (below) does NOT
+#     pull a newer geopandas that would force numpy>=1.24 and break
+#     torch-staintools (which needs numpy~=1.23.5) ---
+geopandas==1.0.1
+
+# ---------------------------------------------------------------------------
+# NOT on PyPI — install separately (used by roi_loading.py via `trident.IO`
+# and analysis/extract_embeddings.py via `trident.patch_encoder_models`):
+#   Mahmood Lab "Trident" 0.0.5, commit 475e593c635ce7bea14cebc68ee02e8b15fae190:
+#     git clone https://github.com/mahmoodlab/trident && cd trident
+#     git checkout 475e593c635ce7bea14cebc68ee02e8b15fae190
+#     pip install -e .
+#   Later Trident commits require scikit-image>=0.20 and transformers>=4.51 and
+#   pull numpy 2.x, which breaks torch-staintools (numpy~=1.23.5).
+# ---------------------------------------------------------------------------

@@ -1,0 +1,13 @@
+# "fadebench" conda environment.
+#   conda env create -f environment.yml
+#   conda activate fadebench
+# Then install the Trident package (see requirements.txt footer).
+name: fadebench
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.10
+  - pip
+  - pip:
+      - -r requirements.txt

@@ -1,0 +1,12 @@
+.DS_Store
+._*
+metadata/*
+!metadata/roi_eligibility_manifest.csv
+!metadata/common_eligible_rois.csv
+!metadata/roi_qc_exclusions.csv
+__pycache__/
+/data
+/trident
+output/
+train_val_test_split/
+figure/
