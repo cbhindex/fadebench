@@ -11,7 +11,9 @@ five normalised outputs against the paired destained-restained ROI at four
 levels: pixel colour (registration-compensated, tissue-masked CIEDE2000, ΔE00),
 estimated optical-density (OD) stain-basis geometry, CellViT nuclei output
 agreement, and foundation-model representation. A cross-endpoint synthesis
-relates the image-level endpoints to the CellViT endpoint.
+relates the image-level endpoints to the CellViT endpoint. A separate step
+relates the Original–desres ΔE00 of the cohort-1 slides to the year each slide
+was stained.
 
 ## Reference convention
 
@@ -36,7 +38,8 @@ its paired reference than the Original is:
 
 Cohorts are derived from the case-ID prefix: `SDR_<n>` → `cohort1`, `A_<n>` →
 `cohort2`, `case<n>` → `cohort3`. The analysis uses only the cases with
-`split == "test"` in the split CSV.
+`split == "test"` in the split CSV, except `analysis/slide_age.py`, which uses
+every cohort-1 case (step 10).
 
 ## Repository layout
 
@@ -71,6 +74,7 @@ Cohorts are derived from the case-ID prefix: `SDR_<n>` → `cohort1`, `A_<n>` �
 │   ├── extract_embeddings.py          mean-pooled ROI embeddings for one encoder and one ROI directory
 │   ├── foundation_model_recovery.py   representation tables from the embeddings
 │   ├── cross_endpoint_synthesis.py    cross-endpoint tables from the per-endpoint tables
+│   ├── slide_age.py                   staining year against the Original–desres ΔE00 of the cohort-1 slides
 │   ├── ssim_batches_of_roi_pairs.py   SSIM of desres / Original ROI pairs across two folder trees
 │   ├── analysis_utils/helper_ssim.py  SSIM helpers used by ssim_batches_of_roi_pairs.py
 │   ├── make_figures.py                figure entry point; dispatches the modules in analysis/figures/
@@ -164,6 +168,10 @@ $FADEBENCH_DATA_ROOT/
 - The split CSV, expected at `train_val_test_split/train_val_test_split.csv`
   under the repository root (git-ignored, not distributed), has one row per case with the columns `case_ID` and `split`
   (`train` / `val` / `test`); other columns are ignored.
+- The staining-year CSV of `analysis/slide_age.py`, expected at
+  `metadata/slide_staining_year.csv` (git-ignored, not in this repository), has
+  one row per cohort-1 case with the columns `slide_id`, `tumour_type` and
+  `staining_year`.
 - Figure 2a reads pre-cut crops from
   `figure/qualitative_candidates/<id>_<case_id>_<x>_<y>/crop1k_<i>_<condition>.png`
   (`<i>` = 1–7 in the order desres, original, reinhard, macenko, vahadane,
@@ -174,11 +182,12 @@ Defaults and how to override them:
 
 | Input | Default | Override |
 | --- | --- | --- |
-| Data root | `data/` under the repository root | environment variable `FADEBENCH_DATA_ROOT`, read by both launchers, `registration_residual.py`, `stain_vectors.py` and `foundation_model_recovery.py` |
-| ROI root | `<data root>/roi` | `--roi_root` (`registration_residual.py`, `stain_vectors.py`); `--roi_root` of `delta_e_batch.py` and `--roi_dir` of `extract_embeddings.py` are required, with no default (`run_delta_e_registered.sh` passes `--roi_root`) |
+| Data root | `data/` under the repository root | environment variable `FADEBENCH_DATA_ROOT`, read by both launchers, `registration_residual.py`, `stain_vectors.py`, `foundation_model_recovery.py` and `slide_age.py` |
+| ROI root | `<data root>/roi` | `--roi_root` (`registration_residual.py`, `stain_vectors.py`, `slide_age.py`); `--roi_root` of `delta_e_batch.py` and `--roi_dir` of `extract_embeddings.py` are required, with no default (`run_delta_e_registered.sh` passes `--roi_root`) |
 | CellViT outputs | `<data root>/cellvit_outputs/<condition>/` | `--gt_dir` / `--pred_dir` of `evaluation.py`, required, with no default (`run_evaluation_registered.sh` passes them) |
 | Embeddings | `<data root>/embeddings` | `--embeddings_dir` (`foundation_model_recovery.py`); `--out_h5` of `extract_embeddings.py` is required, with no default |
-| Split CSV | `train_val_test_split/train_val_test_split.csv` | `--split_csv` (`registration_residual.py`, `roi_eligibility.py`, `make_figures.py`); required, with no default, in `delta_e_batch.py` (`SPLIT=` in `run_delta_e_registered.sh` passes it); optional in `extract_embeddings.py`, which without it encodes every ROI in `--roi_dir` |
+| Split CSV | `train_val_test_split/train_val_test_split.csv` | `--split_csv` (`registration_residual.py`, `roi_eligibility.py`, `make_figures.py`, `slide_age.py`); required, with no default, in `delta_e_batch.py` (`SPLIT=` in `run_delta_e_registered.sh` passes it); optional in `extract_embeddings.py`, which without it encodes every ROI in `--roi_dir` |
+| Staining years | `metadata/slide_staining_year.csv` | `--year_csv` (`slide_age.py`) |
 | Workspace (repository root holding `metadata/`, `output/`, `figure/`) | the repository root | `--workspace` (`roi_eligibility.py`, `stain_vectors.py`, `foundation_model_recovery.py`, `cross_endpoint_synthesis.py`, `make_figures.py`) |
 
 ## Data-production scripts
@@ -445,6 +454,31 @@ from these tables, so run it after the synthesis. `--experiments all` runs every
 experiment, `cross_endpoint` last, which stops if the synthesis tables do not
 exist yet.
 
+### 10. Slide age (cohort 1)
+
+```bash
+python analysis/slide_age.py
+```
+
+This step reads none of the outputs of steps 1–9, only the ROI images, the
+split CSV and the staining-year CSV (see [Data layout](#data-layout)). For every
+cohort-1 case of the split CSV (`train`, `val` and `test`), it pairs each
+`roi_3000_original/` ROI with the same file in `roi_3000_desres/` and measures
+the residual shift and the Original's ΔE00 against desres with the functions and
+default settings of steps 1 and 2 (the slide-consistency rule is applied over
+all ROI pairs of the case). An ROI is kept when it was measured without error,
+its reference `tissue_fraction` is at least 0.10 and at most 1% of its pixels
+are pure black (max RGB ≤ 10 after a resize to half size) in the Original and
+in the reference; each case is
+summarised by the median ΔE00 of its kept ROIs. Spearman's ρ relates the staining
+year to this median within each tumour type and pooled within tumour types, with
+percentile intervals from `--n_boot` (default 2,000) bootstrap resamples of cases
+drawn within tumour types and a fixed seed. `--workers` (default 12) sets the
+number of worker processes. The script stops without writing when an ROI
+folder is missing, or when a cohort-1 case has no staining year, tumour type or
+ROI pair, or is left without a usable ROI.
+Writes `output/analysis/slide_age/` (`--out_dir`).
+
 ## Outputs
 
 `output/` and `figure/` are written by the code, except the Figure 2a crops under
@@ -522,6 +556,13 @@ are git-ignored.
 | `cross_endpoint_within_wsi_sensitivity.csv` | the same summary recomputed (`analysis`, `subset`): image-versus-CellViT on WSIs with at least 0, 10 and 100 ROIs; every pair with each method left out; representation-versus-CellViT per encoder and over the four pathology encoders |
 | `cross_endpoint_selection_contrasts.csv`, `cross_endpoint_selection_composition.csv` | CellViT outcome of each selection strategy (no normalisation, each fixed method, a per-WSI choice by each image endpoint, also with each method left out of the candidates, and the per-WSI best and worst), as paired differences on a shared WSI resample, and the method each rule picks per WSI |
 | `cross_endpoint_concordance.csv`, `cross_endpoint_rank_gap.csv`, `cross_endpoint_robustness.csv` | across-method rank correlation, per-method rank gap, and leave-one-cohort / leave-one-endpoint-out checks |
+
+### `output/analysis/slide_age/` (written by `slide_age.py`)
+
+| File | Contents |
+| --- | --- |
+| `slide_age_by_slide.csv` | one row per cohort-1 case: `slide_id`, `split`, `tumour_type`, `staining_year`, `n_roi_pairs`, `n_roi_used`, `n_excluded_tissue`, `n_excluded_black` (an ROI that fails both rules is counted under tissue), `n_roi_error`, `n_shift_rejected`, `baseline_delta_e_median` (the median ΔE00 of the kept ROIs) |
+| `slide_age_summary.csv` | one row per stratum (`stratum_kind` `all`, `tumour_type` or `set`): the number of cases, the median and range of the staining year, the median and quartiles of `baseline_delta_e_median`, and Spearman's ρ with its 95% bootstrap interval (`spearman_rho`, `rho_ci_low`, `rho_ci_high`, `n_boot_valid`); for `all` the ρ is pooled within tumour types, and it is empty for `other` (several tumour types) and for the `set` rows |
 
 ### Figures
 
