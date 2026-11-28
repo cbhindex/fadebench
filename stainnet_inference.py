@@ -56,10 +56,11 @@ from tqdm import tqdm
 
 # ---------------------------------------------------------------------------
 # StainNet model
-# Inlined from models.py of the StainNet repository
-# (https://github.com/khtao/StainNet; Kang et al., "StainNet: a fast and robust
-# stain normalization network", Front. Med. 8, 746307, 2021) to make this script
-# fully self-contained and avoid any sys.path manipulation.
+# Re-implements the StainNet architecture (https://github.com/khtao/StainNet;
+# Kang et al., "StainNet: a fast and robust stain normalization network",
+# Front. Med. 8, 746307, 2021) with the same layer and attribute names, so that
+# the published StainNet checkpoints load; kept in this script so that it runs
+# without the StainNet repository on sys.path.
 # Architecture: a sequence of 1×1 Conv → ReLU blocks.
 # ---------------------------------------------------------------------------
 class StainNet(nn.Module):
