@@ -108,3 +108,12 @@ figure panel each makes.
 ├── metadata/ ROI eligibility lists and the curated QC exclusions
 └── docs/     pipeline.md and outputs.md
 ```
+
+## Licence
+
+The code is released under the MIT licence ([LICENSE](LICENSE)), which also
+covers the documentation and the ROI tables in `metadata/`. The FadeBench
+whole-slide images are not part of this repository. Third-party software and
+models used by the pipeline keep their own licences, some of which restrict
+commercial use (for example Trident, CellViT-Plus-Plus and the UNI2-h and
+CONCH v1.5 weights).
