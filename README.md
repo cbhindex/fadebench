@@ -12,6 +12,11 @@ foundation-model representation. A cross-endpoint synthesis relates the
 image-level comparisons to the CellViT one, and a separate step relates the
 cohort-1 colour difference to the year each slide was stained.
 
+The [FadeBench Explorer](https://cbhindex.github.io/fadebench-explorer/) web
+page compares regions of interest before and after restaining, with the five
+normalisations and the CellViT nucleus outlines, and walks through the results
+at the four levels.
+
 ## What is compared
 
 File and directory names use seven condition keys: `desres`, the
@@ -107,6 +112,21 @@ figure panel each makes.
 │   └── figures/  figure modules run by make_figures.py
 ├── metadata/ ROI eligibility lists and the curated QC exclusions
 └── docs/     pipeline.md and outputs.md
+```
+
+## Citation
+
+If you use this code or FadeBench, please cite:
+
+```bibtex
+@article{chai2026limits,
+  title={Limits of colour normalisation for naturally faded archival slides revealed by restaining the same sections},
+  author={Chai, Binghao and Mistry, Talisa and Oukrif, Dahmane and Baruch, Daniella and Oumlil, Fatine and Flanagan, Adrienne M. and Rodriguez-Justo, Manuel and Glastonbury, Craig A. and Levine, Adam P.},
+  journal={bioRxiv},
+  pages={2026--12},
+  year={2026},
+  publisher={Cold Spring Harbor Laboratory}
+}
 ```
 
 ## Licence
