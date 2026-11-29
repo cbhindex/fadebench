@@ -1,5 +1,7 @@
 # FadeBench
 
+[![FadeBench Explorer](https://img.shields.io/badge/FadeBench-Explorer-3B3F8F)](https://cbhindex.github.io/fadebench-explorer/)
+
 FadeBench is a dataset of paired whole-slide images (WSIs) of faded H&E slides,
 and this repository holds the code of the stain-normalisation benchmark run on
 it. Each faded archival slide (the Original) was destained and restained, and
