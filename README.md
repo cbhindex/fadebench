@@ -123,7 +123,7 @@ If you use this code or FadeBench, please cite:
 ```bibtex
 @article{chai2026limits,
   title={Limits of colour normalisation for naturally faded archival slides revealed by restaining the same sections},
-  author={Chai, Binghao and Mistry, Talisa and Oukrif, Dahmane and Baruch, Daniella and Oumlil, Fatine and Flanagan, Adrienne M. and Rodriguez-Justo, Manuel and Glastonbury, Craig A. and Levine, Adam P.},
+  author={Chai, Binghao and Mistry, Talisa and Oukrif, Dahmane and Baruch, Daniella and Oumlil, Fatine and Chen, Jianan and Flanagan, Adrienne M. and Rodriguez-Justo, Manuel and Glastonbury, Craig A. and Levine, Adam P.},
   journal={bioRxiv},
   pages={2026--12},
   year={2026},
