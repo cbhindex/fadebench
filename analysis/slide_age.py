@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Year of staining and baseline colour difference of the cohort-1 slides.
+"""Year of staining and baseline colour difference of the cohort-1 and cohort-3 slides.
 
 Question. Does the colour difference between a faded Original and its paired
 destained-restained (desres) reference grow with the time since the slide was
 stained?
 
-Population. Every cohort-1 slide (``SDR_<n>``) of the split CSV: training,
-validation and test alike, because no normaliser is involved. The year each
+Population. Every cohort-1 slide (``SDR_<n>``) and every cohort-3 slide
+(``case<nn>``) of the split CSV: training, validation and test alike, because
+no normaliser is involved (all cohort-3 slides are test slides). The year each
 slide was stained and its tumour type are read from
 ``metadata/slide_staining_year.csv`` (columns slide_id, tumour_type,
-staining_year); every cohort-1 slide of the split must have a row. Cohorts 2
-and 3 have no staining year and are not used.
+staining_year); every cohort-1 and cohort-3 slide of the split must have a
+row. For cohort 3 the tumour_type column names the tissue
+('gastrointestinal biopsy'); it is not used to stratify. Cohort 2 has no
+staining year and is not used.
 
 Measurement, per ROI pair (every 3000 x 3000 px pair of the slide):
   - the residual Original -> desres shift and its acceptance rule, with the
@@ -31,28 +34,30 @@ output/analysis/delta_e_registered/delta_e_original.csv.
 
 Estimator. Each slide is summarised by the median Delta-E00 over its kept ROIs
 (the baseline colour difference S of the slide). The staining year is related
-to S by Spearman's rank correlation: within each named tumour type, and pooled
-within tumour types (year and S ranked inside each type, the ranks centred and
-divided by the type's size, then correlated across all slides). 95% CIs are
+to S by Spearman's rank correlation, separately for the two cohorts. Cohort 1:
+within each named tumour type, and pooled within tumour types (year and S
+ranked inside each type, the ranks centred and divided by the type's size,
+then correlated across all slides). Cohort 3: over all its slides. 95% CIs are
 percentile intervals from --n_boot bootstrap resamples of slides drawn with
-replacement within tumour types, with a fixed seed. No rho is given for
-'other', which mixes several tumour types, or for the training, validation and
-test rows, which describe the years only.
+replacement (within tumour types in cohort 1), with fixed seeds. No rho is
+given for 'other', which mixes several tumour types, or for the training,
+validation and test rows, which describe the years and S only.
 
 Outputs (--out_dir, default output/analysis/slide_age/):
-  slide_age_by_slide.csv  one row per slide: slide_id, split, tumour_type,
-      staining_year, n_roi_pairs, n_roi_used, n_excluded_tissue,
-      n_excluded_black, n_roi_error, n_shift_rejected, baseline_delta_e_median.
-      An ROI excluded by both rules is counted under tissue.
-  slide_age_summary.csv   one row per stratum (all, each tumour type, each
-      set): stratum_kind, stratum, n_slides, year_median, year_min, year_max,
-      baseline_median, baseline_q25, baseline_q75, spearman_rho, rho_ci_low,
-      rho_ci_high, n_boot_valid. For 'all' the rho is the pooled within-type
-      estimate.
+  slide_age_by_slide.csv  one row per slide, cohort-1 slides first:
+      slide_id, split, tumour_type, staining_year, n_roi_pairs, n_roi_used,
+      n_excluded_tissue, n_excluded_black, n_roi_error, n_shift_rejected,
+      baseline_delta_e_median. An ROI excluded by both rules is counted under
+      tissue.
+  slide_age_summary.csv   one row per stratum: stratum_kind, stratum,
+      n_slides, year_median, year_min, year_max, baseline_median, baseline_q25,
+      baseline_q75, spearman_rho, rho_ci_low, rho_ci_high, n_boot_valid. The
+      rows are 'all' (cohort 1, rho pooled within tumour types), each cohort-1
+      tumour type, each set of cohort 1, then 'cohort' (cohort 3).
 
-The script stops without writing when an input is missing, a cohort-1 slide of
-the split has no staining year or no ROI pair, or a slide is left without a
-usable ROI.
+The script stops without writing when an input is missing, a cohort-1 or
+cohort-3 slide of the split has no staining year or no ROI pair, or a slide is
+left without a usable ROI.
 """
 
 from __future__ import annotations
@@ -65,7 +70,7 @@ for _var in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUME
 
 import argparse
 import sys
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -98,7 +103,9 @@ TISSUE_FLOOR = 0.10           # analysis/roi_eligibility.py --tissue_floor
 BLACK_MAX_RGB = 10            # pure black: every channel <= 10
 BLACK_MAX_FRACTION = 0.01     # more than 1% pure-black pixels excludes the ROI
 BOOTSTRAP_SEED = 20_261_125
+COHORT3_SEED = BOOTSTRAP_SEED + 100   # cohort 1 uses BOOTSTRAP_SEED + 0 to + number of tumour types
 SETS = ["train", "val", "test"]
+COHORT1_PREFIX, COHORT3_PREFIX = "SDR_", "case"
 
 
 def _black_fraction(img: Image.Image) -> float:
@@ -178,9 +185,11 @@ def measure_slides(roi_root: Path, slides: set, workers: int) -> pd.DataFrame:
     print(f"[slide_age] {len(work)} ROI pairs from {len(slides)} slides", flush=True)
     rows = []
     with ProcessPoolExecutor(max_workers=workers) as pool:
-        futures = [pool.submit(measure_roi, w) for w in work]
-        for fut in tqdm(as_completed(futures), total=len(futures), desc="slide age dE00"):
-            rows.append(fut.result())
+        # Chunked map rather than one submit per ROI pair: thousands of single
+        # submits can deadlock the Python 3.10 process pool. Rows are re-sorted
+        # in select_rows(), so the order of results does not matter.
+        for row in tqdm(pool.map(measure_roi, work, chunksize=16), total=len(work), desc="slide age dE00"):
+            rows.append(row)
     return select_rows(pd.DataFrame(rows))
 
 
@@ -227,8 +236,9 @@ def summarise_slides(roi: pd.DataFrame, meta: pd.DataFrame) -> pd.DataFrame:
     cols = ["slide_id", "split", "tumour_type", "staining_year", "n_roi_pairs", "n_roi_used",
             "n_excluded_tissue", "n_excluded_black", "n_roi_error", "n_shift_rejected",
             "baseline_delta_e_median"]
-    by_slide["_n"] = by_slide["slide_id"].str.split("_").str[1].astype(int)
-    return by_slide.sort_values("_n")[cols].reset_index(drop=True)
+    by_slide["_cohort3"] = by_slide["slide_id"].str.startswith(COHORT3_PREFIX)
+    by_slide["_n"] = by_slide["slide_id"].str.extract(r"(\d+)$", expand=False).astype(int)
+    return by_slide.sort_values(["_cohort3", "_n"])[cols].reset_index(drop=True)
 
 
 def _centred_ranks(values: np.ndarray, groups: np.ndarray) -> np.ndarray:
@@ -269,22 +279,29 @@ def summarise_strata(by_slide: pd.DataFrame, n_boot: int) -> pd.DataFrame:
                 "baseline_q25": float(s.quantile(0.25)), "baseline_q75": float(s.quantile(0.75)),
                 "spearman_rho": rho[0], "rho_ci_low": rho[1], "rho_ci_high": rho[2], "n_boot_valid": rho[3]}
 
-    x = by_slide["staining_year"].to_numpy(float)
-    y = by_slide["baseline_delta_e_median"].to_numpy(float)
-    types = by_slide["tumour_type"].to_numpy()
-    rows = [describe("all", "all cohort 1, pooled within tumour types", by_slide,
+    c1 = by_slide[by_slide["slide_id"].str.startswith(COHORT1_PREFIX)]
+    c3 = by_slide[by_slide["slide_id"].str.startswith(COHORT3_PREFIX)]
+    x = c1["staining_year"].to_numpy(float)
+    y = c1["baseline_delta_e_median"].to_numpy(float)
+    types = c1["tumour_type"].to_numpy()
+    rows = [describe("all", "all cohort 1, pooled within tumour types", c1,
                      _rho_with_ci(x, y, types, n_boot, BOOTSTRAP_SEED))]
-    counts = by_slide["tumour_type"].value_counts()
+    counts = c1["tumour_type"].value_counts()
     order = [t for t, _ in sorted(counts.items(), key=lambda kv: (kv[0] == "other", -kv[1], kv[0]))]
     for i, t in enumerate(order, start=1):
-        g = by_slide[by_slide["tumour_type"] == t]
+        g = c1[c1["tumour_type"] == t]
         rho = (np.nan, np.nan, np.nan, 0)
         if t != "other":
             gx, gy = g["staining_year"].to_numpy(float), g["baseline_delta_e_median"].to_numpy(float)
             rho = _rho_with_ci(gx, gy, np.zeros(len(g)), n_boot, BOOTSTRAP_SEED + i)
         rows.append(describe("tumour_type", t, g, rho))
     for s in SETS:
-        rows.append(describe("set", s, by_slide[by_slide["split"] == s]))
+        rows.append(describe("set", s, c1[c1["split"] == s]))
+    if len(c3):
+        x3 = c3["staining_year"].to_numpy(float)
+        y3 = c3["baseline_delta_e_median"].to_numpy(float)
+        rows.append(describe("cohort", "cohort 3", c3,
+                             _rho_with_ci(x3, y3, np.zeros(len(c3)), n_boot, COHORT3_SEED)))
     return pd.DataFrame(rows)
 
 
@@ -301,7 +318,7 @@ def main() -> None:
                     help="Directory holding roi_3000_original/ and roi_3000_desres/.")
     ap.add_argument("--split_csv", default=str(PROJECT_ROOT / "train_val_test_split" / "train_val_test_split.csv"))
     ap.add_argument("--year_csv", default=str(PROJECT_ROOT / "metadata" / "slide_staining_year.csv"),
-                    help="slide_id, tumour_type, staining_year for every cohort-1 slide.")
+                    help="slide_id, tumour_type, staining_year for every cohort-1 and cohort-3 slide.")
     ap.add_argument("--out_dir", default=str(PROJECT_ROOT / "output" / "analysis" / "slide_age"))
     ap.add_argument("--n_boot", type=int, default=2000)
     ap.add_argument("--workers", type=int, default=12)
@@ -312,14 +329,14 @@ def main() -> None:
         if not p.is_dir():
             raise SystemExit(f"[slide_age] {p} not found: set FADEBENCH_DATA_ROOT or --roi_root. Nothing written.")
     split = pd.read_csv(args.split_csv)
-    split = split[split["case_ID"].astype(str).str.startswith("SDR_")]
+    split = split[split["case_ID"].astype(str).str.startswith((COHORT1_PREFIX, COHORT3_PREFIX))]
     years = pd.read_csv(args.year_csv)
     meta = split.rename(columns={"case_ID": "slide_id"})[["slide_id", "split"]].merge(
         years, on="slide_id", how="left", validate="one_to_one")
     lacking = meta.loc[meta["staining_year"].isna() | meta["tumour_type"].isna(), "slide_id"].tolist()
     if meta.empty or lacking:
         raise SystemExit(f"[slide_age] no staining year or tumour type in {args.year_csv} for "
-                         f"{lacking[:5] or 'any cohort-1 slide'}. Nothing written.")
+                         f"{lacking[:5] or 'any cohort-1 or cohort-3 slide'}. Nothing written.")
     meta["staining_year"] = meta["staining_year"].astype(int)
 
     roi = measure_slides(roi_root, set(meta["slide_id"]), args.workers)
