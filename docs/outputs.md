@@ -1,8 +1,7 @@
 # Outputs
 
-`output/` and `figure/` are written by the code, except the Figure 2a crops under
-`figure/qualitative_candidates/` (an input, see [Data layout](pipeline.md#data-layout)); both
-are git-ignored.
+`output/` and `figure/` are written by the code, except the Figure 2a crops (an
+input, see [Data layout](pipeline.md#data-layout)).
 
 ## `output/analysis/registration_residual/`
 
@@ -14,7 +13,7 @@ are git-ignored.
 
 | File | Writer | Contents |
 | --- | --- | --- |
-| `delta_e_<condition>.csv` | `delta_e_batch.py` | One row per test ROI with both the desres and the condition image. `delta_e_mean`, `delta_e_std`, `delta_e_median`; `L_mean_ref`, `L_mean_pred`, `a_mean_ref`, `a_mean_pred`, `b_mean_ref`, `b_mean_pred`; `tissue_pixel_count`, `tissue_fraction` (unshifted reference OD support), `he_violation_fraction` (share of the OD support with R < G); `mask_pixel_count` (shifted support inside the valid overlap), `n_sampled`, `mask_beta`, `tissue_fraction_registered`; `shift_dy`, `shift_dx`, `shift_status`, `blur_sigma`; `error` (empty when valid). |
+| `delta_e_<condition>.csv` | `delta_e_batch.py` | One row per test ROI with both the desres and the condition image: `case_id`, `x_coord`, `y_coord`; `delta_e_mean`, `delta_e_std`, `delta_e_median`; `L_mean_ref`, `L_mean_pred`, `a_mean_ref`, `a_mean_pred`, `b_mean_ref`, `b_mean_pred`; `tissue_pixel_count`, `tissue_fraction` (unshifted reference OD support), `he_violation_fraction` (share of the OD support with R < G); `mask_pixel_count` (shifted support inside the valid overlap), `n_sampled`, `mask_beta`, `tissue_fraction_registered`; `shift_dy`, `shift_dx`, `shift_status`, `blur_sigma`; `error` (empty when valid). |
 | `run.log` | launcher | run log |
 | `delta_e_recovery_roi.csv` | `colour_fidelity` | per core ROI × normaliser: `baseline_delta_e`, `method_delta_e`, `recovery_delta_e`, cohort and severity strata |
 | `baseline_delta_e_by_slide.csv`, `baseline_delta_e_quantiles.csv` | `colour_fidelity` | Original ΔE00 per WSI and its distribution summary |
@@ -43,7 +42,7 @@ are git-ignored.
 | File | Writer | Contents |
 | --- | --- | --- |
 | `stain_vectors_desres.csv` | `stain_vectors.py --mode reference` | per core ROI: reference axes `reference_axis{1,2}_{r,g,b}`, singular values, `reference_identifiable`, `reference_qc_reason`, `status`, plus algorithm and QC-threshold provenance columns |
-| `stain_vectors_<condition>.csv` | `stain_vectors.py --mode full` | the reference columns plus `condition_axis{1,2}_{r,g,b}`, `theta_axis1_deg`, `theta_axis2_deg` (acute angle to the matched reference axis, 0–90°), `intra_axis_condition_deg`, `intra_axis_reference_deg`, `delta_intra_axis_deg` (separation difference), `assignment_swapped`, `method_failure`, `method_failure_penalized`, `status`, `error` |
+| `stain_vectors_<condition>.csv` | `stain_vectors.py --mode full` | the same columns as `stain_vectors_desres.csv` (whose condition columns repeat the reference, with θ = 0), here holding the condition: `condition_axis{1,2}_{r,g,b}`, `theta_axis1_deg`, `theta_axis2_deg` (acute angle to the matched reference axis, 0–90°), `intra_axis_condition_deg`, `intra_axis_reference_deg`, `delta_intra_axis_deg` (separation difference), `assignment_swapped`, `method_failure`, `method_failure_penalized`, `status`, `error` |
 | `stain_vector_qc_summary.json` | `stain_vectors.py` | summary of the last published mode: calibration payload, status counts (reference mode: identifiability counts; full mode: method-failure and axis-swap counts) and SHA-256 checksums of the tables and the script |
 | `*.candidate.csv`, `*.candidate.part_<start>_<stop>.csv`, `stain_vector_qc_summary.candidate.json` | `stain_vectors.py` | unpublished candidates and checkpoint parts; parts are removed on `--publish` |
 | `stain_geometry_recovery_roi.csv` | `stain_chemistry` | per core ROI × normaliser: Original and method angles, `recovery_H_deg`, `recovery_E_deg`, `recovery_separation_magnitude_deg`, failure flags |
@@ -80,8 +79,8 @@ are git-ignored.
 
 | File | Contents |
 | --- | --- |
-| `slide_age_by_slide.csv` | one row per cohort-1 case: `slide_id`, `split`, `tumour_type`, `staining_year`, `n_roi_pairs`, `n_roi_used`, `n_excluded_tissue`, `n_excluded_black` (an ROI that fails both rules is counted under tissue), `n_roi_error`, `n_shift_rejected`, `baseline_delta_e_median` (the median ΔE00 of the kept ROIs) |
-| `slide_age_summary.csv` | one row per stratum (`stratum_kind` `all`, `tumour_type` or `set`): the number of cases, the median and range of the staining year, the median and quartiles of `baseline_delta_e_median`, and Spearman's ρ with its 95% bootstrap interval (`spearman_rho`, `rho_ci_low`, `rho_ci_high`, `n_boot_valid`); for `all` the ρ is pooled within tumour types, and it is empty for `other` (several tumour types) and for the `set` rows |
+| `slide_age_by_slide.csv` | one row per cohort-1 and cohort-3 case, cohort 1 first: `slide_id`, `split`, `tumour_type`, `staining_year`, `n_roi_pairs`, `n_roi_used`, `n_excluded_tissue`, `n_excluded_black` (an ROI that fails both rules is counted under tissue), `n_roi_error`, `n_shift_rejected`, `baseline_delta_e_median` (the median ΔE00 of the kept ROIs) |
+| `slide_age_summary.csv` | one row per stratum (`stratum_kind` `all`, `tumour_type` or `set` for cohort 1, then `cohort` for cohort 3): the number of cases, the median and range of the staining year, the median and quartiles of `baseline_delta_e_median`, and Spearman's ρ with its 95% bootstrap interval (`spearman_rho`, `rho_ci_low`, `rho_ci_high`, `n_boot_valid`); for `all` the ρ is pooled within tumour types, and it is empty for `other` (several tumour types) and for the `set` rows |
 
 ## Figures
 
@@ -125,7 +124,10 @@ same scale, 56.7 mm each (about 227 mm assembled).
 `metadata/roi_eligibility_manifest.csv` and `metadata/common_eligible_rois.csv`
 are written by `analysis/roi_eligibility.py`; `metadata/roi_qc_exclusions.csv` is
 curated by hand and read by it. ROIs are keyed by (`case_id`, `x_coord`,
-`y_coord`).
+`y_coord`). `analysis/roi_eligibility.py` also writes
+`metadata/roi_eligibility_summary.json` (git-ignored, not tracked): the
+population definitions and rules, the severity cut points, and the ROI count of
+each population (overall and by cohort) and its WSI count.
 
 ### `roi_eligibility_manifest.csv`
 
@@ -151,8 +153,7 @@ The `eligible_core` rows of the manifest with the columns `case_id`, `x_coord`,
 `severity_quartile`, `global_upper_25pct`, `global_upper_20pct`,
 `global_upper_10pct` and, after the full pass, `eligible_stain_geometry_all_finite`,
 `stain_geometry_reference_identifiable`, `eligible_stain_geometry_primary` and
-`eligible_cellvit`. It is the ROI list of the CellViT
-launcher and of `foundation_model_recovery.py`.
+`eligible_cellvit`.
 
 ### `roi_qc_exclusions.csv`
 

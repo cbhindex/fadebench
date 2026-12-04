@@ -28,13 +28,14 @@ its paired reference than the Original is:
 Cohorts are derived from the case-ID prefix: `SDR_<n>` → `cohort1`, `A_<n>` →
 `cohort2`, `case<n>` → `cohort3`. The analysis uses only the cases with
 `split == "test"` in the split CSV, except `analysis/slide_age.py`, which uses
-every cohort-1 case (step 10).
+every cohort-1 and cohort-3 case (step 10).
 
 ## Repository layout
 
 ```text
 .
 ├── README.md
+├── LICENSE                            MIT licence
 ├── environment.yml                    conda environment "fadebench" (Python 3.10 + requirements.txt)
 ├── requirements.txt                   pinned pip requirements
 ├── registration.py                    VALIS registration of WSI pairs (single pair or CSV batch)
@@ -63,7 +64,7 @@ every cohort-1 case (step 10).
 │   ├── extract_embeddings.py          mean-pooled ROI embeddings for one encoder and one ROI directory
 │   ├── foundation_model_recovery.py   representation tables from the embeddings
 │   ├── cross_endpoint_synthesis.py    cross-endpoint tables from the per-endpoint tables
-│   ├── slide_age.py                   staining year against the Original–desres ΔE00 of the cohort-1 slides
+│   ├── slide_age.py                   staining year against the Original–desres ΔE00 of the cohort-1 and cohort-3 slides
 │   ├── ssim_batches_of_roi_pairs.py   SSIM of desres / Original ROI pairs across two folder trees
 │   ├── analysis_utils/helper_ssim.py  SSIM helpers used by ssim_batches_of_roi_pairs.py
 │   ├── make_figures.py                figure entry point; dispatches the modules in analysis/figures/
@@ -105,8 +106,6 @@ interface of any script.
 - Pix2Pix is trained and run, and StainNet is trained, outside this repository:
   `reconstruct_3000_pyramid_tiff.py` stitches the Pix2Pix tile outputs, and
   `stainnet_inference.py` applies a trained StainNet checkpoint.
-- Set the data root once, e.g. `export FADEBENCH_DATA_ROOT=/path/to/data`
-  (default `data/` under the repository root); the commands below use it.
 - The two launchers (`analysis/run_delta_e_registered.sh`,
   `analysis/run_evaluation_registered.sh`) run the `python` of the active
   environment (they need OpenCV); set `PY` to use another interpreter and
@@ -152,7 +151,7 @@ $FADEBENCH_DATA_ROOT/
   columns are ignored.
 - The staining-year CSV of `analysis/slide_age.py`, expected at
   `metadata/slide_staining_year.csv` (git-ignored, not in this repository), has
-  one row per cohort-1 case with the columns `slide_id`, `tumour_type` and
+  one row per cohort-1 and cohort-3 case with the columns `slide_id`, `tumour_type` and
   `staining_year`.
 - Figure 2a reads pre-cut crops from
   `figure/qualitative_candidates/<id>_<case_id>_<x>_<y>/crop1k_<i>_<condition>.png`
@@ -210,9 +209,11 @@ done
 
 ## Analysis pipeline
 
-Run the steps in this order from the repository root. Each step reads the outputs
-of the steps before it. A step that finds none of its inputs, or cannot read any
-of them, stops with an error; it does not write an empty table.
+Run the steps in this order from the repository root. Steps 2–9 read the outputs
+of the steps before them; step 10 reads only the ROI images, the split CSV and
+the staining-year CSV. Steps 1–9 use the test cases of the split CSV. A step that
+finds none of its inputs, or cannot read any of them, stops with an error; it does
+not write an empty table.
 
 ### 1. Residual Original → desres shift
 
@@ -437,7 +438,7 @@ from these tables, so run it after the synthesis. `--experiments all` runs every
 experiment, `cross_endpoint` last, which stops if the synthesis tables do not
 exist yet.
 
-### 10. Slide age (cohort 1)
+### 10. Slide age (cohorts 1 and 3)
 
 ```bash
 python analysis/slide_age.py
@@ -445,7 +446,8 @@ python analysis/slide_age.py
 
 This step reads none of the outputs of steps 1–9, only the ROI images, the
 split CSV and the staining-year CSV (see [Data layout](#data-layout)). For every
-cohort-1 case of the split CSV (`train`, `val` and `test`), it pairs each
+cohort-1 case of the split CSV (`train`, `val` and `test`) and every cohort-3
+case of the split CSV, it pairs each
 `roi_3000_original/` ROI with the same file in `roi_3000_desres/` and measures
 the residual shift and the Original's ΔE00 against desres with the functions and
 default settings of steps 1 and 2 (the slide-consistency rule is applied over
@@ -453,11 +455,13 @@ all ROI pairs of the case). An ROI is kept when it was measured without error,
 its reference `tissue_fraction` is at least 0.10 and at most 1% of its pixels
 are pure black (max RGB ≤ 10 after a resize to half size) in the Original and
 in the reference; each case is summarised by the median ΔE00 of its kept ROIs.
-Spearman's ρ relates the staining year to this median within each tumour type
-and pooled within tumour types, with
+Spearman's ρ relates the staining year to this median, separately for the two
+cohorts: in cohort 1 within each tumour type and pooled within tumour types, in
+cohort 3 over all its cases (for cohort 3 the `tumour_type` column of the
+staining-year CSV names the tissue and is not used to stratify), with
 percentile intervals from `--n_boot` (default 2,000) bootstrap resamples of cases
-drawn within tumour types and a fixed seed. `--workers` (default 12) sets the
-number of worker processes. The script stops without writing when an ROI
-folder is missing, or when a cohort-1 case has no staining year, tumour type or
-ROI pair, or is left without a usable ROI.
+(drawn within tumour types in cohort 1) and fixed seeds. `--workers` (default 12)
+sets the number of worker processes. The script stops without writing when an
+ROI folder is missing, or when a cohort-1 or cohort-3 case has no staining year,
+tumour type or ROI pair, or is left without a usable ROI.
 Writes `output/analysis/slide_age/` (`--out_dir`).
