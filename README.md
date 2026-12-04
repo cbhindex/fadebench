@@ -12,7 +12,7 @@ destained-restained ROI at four levels: pixel colour (CIEDE2000, ΔE00),
 estimated stain-vector geometry, CellViT nucleus segmentation and
 foundation-model representation. A cross-endpoint synthesis relates the
 image-level comparisons to the CellViT one, and a separate step relates the
-cohort-1 colour difference to the year each slide was stained.
+colour difference of cohorts 1 and 3 to the year each slide was stained.
 
 The [FadeBench Explorer](https://cbhindex.github.io/fadebench-explorer/) web
 page compares regions of interest before and after restaining, with the five
@@ -26,16 +26,9 @@ destained-restained ROI, which is the paired experimental reference (not a
 ground truth; for CellViT and the foundation models, the model's output on it);
 `original`, the faded ROI, scored like every method; and the normalisers
 `reinhard`, `macenko`, `vahadane`, `pix2pix` and `stainnet`. A recovery is
-positive when a method is closer to the reference than the Original:
-
-- colour: ΔE00(Original) − ΔE00(method);
-- stain geometry: θ(Original) − θ(method) for each matched axis, and
-  |Δseparation(Original)| − |Δseparation(method)|;
-- CellViT: PQ(method) − PQ(Original) (likewise DQ and SQ);
-- representation: log2(d(Original) / d(method)), d the cosine distance to the
-  ROI's own `desres` embedding.
-
-Case IDs `SDR_<n>`, `A_<n>` and `case<n>` are cohorts 1, 2 and 3.
+positive when a method is closer to the reference than the Original;
+[docs/pipeline.md](docs/pipeline.md#reference-convention) gives the measure at
+each level and the cohort of each case-ID prefix.
 
 ## Installation
 
@@ -48,39 +41,21 @@ git clone https://github.com/mahmoodlab/trident
 cd trident && git checkout 475e593c635ce7bea14cebc68ee02e8b15fae190 && pip install -e . && cd ..
 ```
 
-`requirements.txt` pins the versions for a CUDA 12 system. `registration.py`
-needs a VALIS environment of its own, CellViT-Plus-Plus runs in its own
-installation, and Pix2Pix and StainNet are trained outside this repository.
-`analysis/extract_embeddings.py` loads gated Hugging Face models: run
-`huggingface-cli login` first.
+[docs/pipeline.md](docs/pipeline.md#installation-details) lists the separate
+VALIS and CellViT-Plus-Plus environments and the Hugging Face login that
+`analysis/extract_embeddings.py` needs.
 
 ## Data
 
 Set `export FADEBENCH_DATA_ROOT=/path/to/data` (default `data/` in the
-repository). The analysis reads:
-
-```text
-$FADEBENCH_DATA_ROOT/
-├── roi/roi_3000_<condition>/        {case_id}_{x}_{y}.tif, 3000 × 3000 px RGB
-├── cellvit_outputs/<condition>/     {case_id}_{x}_{y}_cells.json
-└── embeddings/<encoder>/            embeddings_<condition>.h5
-```
-
-and, in the repository (all git-ignored), the split CSV
-`train_val_test_split/train_val_test_split.csv` (`case_ID`, `split`), for step 8
-the Figure 2a crops under `figure/qualitative_candidates/` and, for step 10,
-`metadata/slide_staining_year.csv`. The data-root files are made from the WSI
-pairs by the data-production scripts (CellViT-Plus-Plus and Pix2Pix run outside
-this repository); [docs/pipeline.md](docs/pipeline.md) gives their order,
-commands and the file formats.
+repository). [docs/pipeline.md](docs/pipeline.md#data-layout) gives the input
+layout, the file formats and the data-production scripts that make the inputs.
 
 ## Running the analysis
 
-Run from the repository root, in this order. Steps 2–9 read the outputs of the
-steps before them; step 10 reads only the ROI images and the two CSVs. A step
-that finds none of its inputs, or cannot read any of them, stops with an error
-and does not write an empty table. Steps 1–9 use the test cases of the split
-CSV; step 10 uses every cohort-1 case.
+Run from the repository root, in this order;
+[docs/pipeline.md](docs/pipeline.md#analysis-pipeline) gives each step's inputs,
+population and stop rule.
 
 ```bash
 python analysis/registration_residual.py           # 1. residual shift per ROI
@@ -96,25 +71,14 @@ python analysis/make_figures.py --experiments qualitative_panel colour_fidelity 
   stain_chemistry detection_quality foundation_model   # 8. Figures 2–5, Supp. Figs 1–2
 python analysis/cross_endpoint_synthesis.py        # 9. synthesis,
 python analysis/make_figures.py --experiments cross_endpoint   # and Figure 6
-python analysis/slide_age.py                       # 10. slide age (cohort 1)
+python analysis/slide_age.py                       # 10. slide age (cohorts 1 and 3)
 ```
 
 Tables go to `output/` (the eligibility lists of steps 3 and 6 to `metadata/`)
 and figure panels, one PDF each, to `figure/`. [docs/pipeline.md](docs/pipeline.md)
-describes each step, and `python <script> --help` lists its options;
+describes each step and every file of the repository;
 [docs/outputs.md](docs/outputs.md) lists the output files, their columns and the
 figure panel each makes.
-
-## Repository layout
-
-```text
-.             data-production scripts and evaluation.py (CellViT agreement)
-├── utils/    data-production helpers and the tiling and CellViT-input scripts
-├── analysis/ analysis steps 1–10, launchers, SSIM and embedding scripts
-│   └── figures/  figure modules run by make_figures.py
-├── metadata/ ROI eligibility lists and the curated QC exclusions
-└── docs/     pipeline.md and outputs.md
-```
 
 ## Citation
 
