@@ -22,9 +22,10 @@ SOFTWARE.
 
 -------------------------------------------------------------------------------
 
-Scope: this licence covers the source code, the configuration files
-(environment.yml, requirements.txt, .gitignore), the documentation (README.md
-and docs/) and the ROI tables in metadata/ of this repository. It does not
-cover the FadeBench whole-slide images or any other data that are not tracked
-in this repository. Third-party software and models used by the code keep their
-own licences (see "Licence" in README.md).
+Scope: this licence covers the source code (including the plug-and-play package
+in plug-and-play/), the configuration files (environment.yml, requirements.txt,
+.gitignore, plug-and-play/pyproject.toml), the documentation (the README.md
+files and docs/) and the ROI tables in metadata/ of this repository. It does not
+cover the whole-slide images of the study or any other data that are not
+tracked in this repository. Third-party software and models used by the code
+keep their own licences (see "Licence" in README.md).
