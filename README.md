@@ -2,33 +2,48 @@
 
 [![FadeBench Explorer](https://img.shields.io/badge/FadeBench-Explorer-3B3F8F)](https://cbhindex.github.io/fadebench-explorer/)
 
-FadeBench is a dataset of paired whole-slide images (WSIs) of faded H&E slides,
-and this repository holds the code of the stain-normalisation benchmark run on
-it. Each faded archival slide (the Original) was destained and restained, and
-the two slides of a pair are registered to each other. The 3000 × 3000 px
-regions of interest (ROIs) of the Original are normalised with five methods, and
-the code compares the Original and each normalised ROI with the
-destained-restained ROI at four levels: pixel colour (CIEDE2000, ΔE00),
-estimated stain-vector geometry, CellViT nucleus segmentation and
-foundation-model representation. A cross-endpoint synthesis relates the
-image-level comparisons to the CellViT one, and a separate step relates the
-colour difference of cohorts 1 and 3 to the year each slide was stained.
+FadeBench is a benchmarking framework that tests colour normalisation, and any
+other method meant to restore faded H&E slides, against the same sections
+destained and restained. This repository holds the code of the study reported in
+the paper cited below and a plug-and-play package that runs the FadeBench
+evaluation on other paired slides. In the study, each faded archival slide (the
+Original) was destained and restained, and the two whole-slide images (WSIs) of
+a pair are registered to each other. The 3000 × 3000 px regions of interest
+(ROIs) of the Original are normalised with five methods, and the code compares
+the Original and each normalised ROI with the destained-restained ROI at four
+measures: pixel colour (CIEDE2000, ΔE00), estimated stain-vector geometry,
+CellViT nucleus segmentation and foundation-model representation. A
+cross-endpoint synthesis relates the colour, stain-vector and representation
+measures to the CellViT one, and a separate step relates the colour difference
+of cohorts 1 and 3 to the year each slide was stained.
 
 The [FadeBench Explorer](https://cbhindex.github.io/fadebench-explorer/) web
-page compares regions of interest before and after restaining, with the five
-normalisations and the CellViT nucleus outlines, and walks through the results
-at the four levels.
+page compares 13 example regions of interest before and after restaining, with
+the five normalisations and the CellViT nucleus outlines, and walks through the
+results on the four measures.
+
+## Plug-and-play package
+
+[`plug-and-play/`](plug-and-play/README.md) is an installable package that runs
+the FadeBench evaluation on other paired faded and restained ROIs and any
+normalisation or restoration method, taking the methods' outputs, CellViT files
+and embeddings as inputs. In tests on the study's data it reproduced the study's
+tables of the four measures and their recovery summaries within the limits its
+README states; the figures, the synthesis, the slide-age analysis and some
+auxiliary tables are only in the scripts below. Its README gives the
+installation (with conda or a virtual environment), a first run on synthetic
+data, the input layout and the outputs.
 
 ## What is compared
 
-File and directory names use seven condition keys: `desres`, the
+The study's file and directory names use seven condition keys: `desres`, the
 destained-restained ROI, which is the paired experimental reference (not a
 ground truth; for CellViT and the foundation models, the model's output on it);
 `original`, the faded ROI, scored like every method; and the normalisers
 `reinhard`, `macenko`, `vahadane`, `pix2pix` and `stainnet`. A recovery is
 positive when a method is closer to the reference than the Original;
-[docs/pipeline.md](docs/pipeline.md#reference-convention) gives the measure at
-each level and the cohort of each case-ID prefix.
+[docs/pipeline.md](docs/pipeline.md#reference-convention) gives the recovery of
+each measure and the cohort of each case-ID prefix.
 
 ## Installation
 
@@ -47,9 +62,11 @@ VALIS and CellViT-Plus-Plus environments and the Hugging Face login that
 
 ## Data
 
-Set `export FADEBENCH_DATA_ROOT=/path/to/data` (default `data/` in the
-repository). [docs/pipeline.md](docs/pipeline.md#data-layout) gives the input
-layout, the file formats and the data-production scripts that make the inputs.
+The whole-slide images of the study are not publicly available. The study's
+scripts read their inputs from a data root, set with
+`export FADEBENCH_DATA_ROOT=/path/to/data` (default `data/` in the repository).
+[docs/pipeline.md](docs/pipeline.md#data-layout) gives the input layout, the
+file formats and the data-production scripts that make the inputs.
 
 ## Running the analysis
 
@@ -76,7 +93,7 @@ python analysis/slide_age.py                       # 10. slide age (cohorts 1 an
 
 Tables go to `output/` (the eligibility lists of steps 3 and 6 to `metadata/`)
 and figure panels, one PDF each, to `figure/`. [docs/pipeline.md](docs/pipeline.md)
-describes each step and every file of the repository;
+describes each step and every file of the study's code;
 [docs/outputs.md](docs/outputs.md) lists the output files, their columns and the
 figure panel each makes.
 
@@ -98,8 +115,10 @@ If you use this code or FadeBench, please cite:
 ## Licence
 
 The code is released under the MIT licence ([LICENSE](LICENSE)), which also
-covers the documentation and the ROI tables in `metadata/`. The FadeBench
-whole-slide images are not part of this repository. Third-party software and
+covers the documentation, the plug-and-play package and the ROI tables in
+`metadata/`. The whole-slide images of the study, the trained Pix2Pix and
+StainNet models and the target image of the classical methods are not part of
+this repository and are not publicly available. Third-party software and
 models used by the pipeline keep their own licences, some of which restrict
 commercial use (for example Trident, CellViT-Plus-Plus and the UNI2-h and
 CONCH v1.5 weights).
