@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Build the canonical ROI eligibility manifest for the FadeBench test set.
+"""Build the canonical ROI eligibility manifest for the study's test set.
 
 The image-level core set is defined before endpoint analysis: an ROI must have
 a valid Delta-E row for the un-normalised baseline and every normalised
@@ -50,7 +50,7 @@ CELLVIT_METRICS = ["DQ", "SQ", "PQ", "DICE"]
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Build the FadeBench test-set ROI eligibility manifest.",
+        description="Build the ROI eligibility manifest of the study's test set.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument("--workspace", default=str(PROJECT_ROOT))
