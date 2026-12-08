@@ -10,3 +10,6 @@ __pycache__/
 output/
 train_val_test_split/
 figure/
+/plug-and-play/build/
+/plug-and-play/dist/
+/plug-and-play/*.egg-info/

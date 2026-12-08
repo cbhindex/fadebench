@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fadebench"
+version = "0.1.0"
+description = "FadeBench: a benchmarking framework that tests colour normalisation and other restoration methods on faded H&E slides against the same sections destained and restained."
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+license = {text = "MIT"}
+authors = [{name = "Binghao Chai"}]
+# Tested with numpy 1.23.5, pandas 2.2.3, scipy 1.10.1, scikit-image 0.19.3, h5py 3.13,
+# Pillow 9.4 and OpenCV 4.11 (Python 3.10), and with a full install on Python 3.10-3.12
+# (numpy 1.26.4, pandas 2.3.3, scipy 1.13.1, scikit-image 0.24.0, h5py 3.16, Pillow 12.3/13.0,
+# OpenCV 4.11); the upper bounds keep a new environment on the numpy 1 series.
+dependencies = [
+    "numpy>=1.23,<2",
+    "pandas>=2.0,<3",
+    "scipy>=1.10,<1.14",
+    "scikit-image>=0.19,<0.25",
+    "h5py>=3.0",
+    "Pillow>=9.0",
+    "opencv-python-headless>=4.5,<4.12",
+]
+
+[project.scripts]
+fadebench = "fadebench.cli:main"
+
+[tool.setuptools]
+packages = ["fadebench"]
