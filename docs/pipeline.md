@@ -2,7 +2,10 @@
 
 Details behind the [README](../README.md): the condition keys, the repository
 files, installation notes, the input data and the scripts that make them, and
-each analysis step. Output files are described in [outputs.md](outputs.md).
+each analysis step. Output files are described in [outputs.md](outputs.md). The
+plug-and-play package in `plug-and-play/` computes the same per-ROI measures and
+recovery summaries for other data; its [README](../plug-and-play/README.md)
+describes it.
 
 ## Reference convention
 
@@ -13,10 +16,10 @@ each analysis step. Output files are described in [outputs.md](outputs.md).
 | `reinhard`, `macenko`, `vahadane` | Classical normalisers (torch-staintools), applied to the Original. |
 | `pix2pix`, `stainnet` | Learned normalisers, applied to 500 × 500 px tiles of the Original and stitched back into 3000 × 3000 px ROIs. |
 
-These lower-case keys are used verbatim in every directory and file name
-(`roi_3000_<condition>/`, `delta_e_<condition>.csv`, ...). Every "recovery"
-quantity is signed so that a positive value means the normalised ROI is closer to
-its paired reference than the Original is:
+These lower-case keys are used verbatim in every directory and file name of the
+study's scripts (`roi_3000_<condition>/`, `delta_e_<condition>.csv`, ...).
+Every "recovery" quantity is signed so that a positive value means the
+normalised ROI is closer to its paired reference than the Original is:
 
 - colour: ΔE00(Original) − ΔE00(method);
 - stain geometry: θ(Original) − θ(method) for each matched axis, and
@@ -77,6 +80,7 @@ every cohort-1 and cohort-3 case (step 10).
 │       ├── detection_quality.py       Figure 4, Supplementary Figure 1 and the CellViT tables
 │       ├── foundation_model.py        Figure 5 and Supplementary Figure 2
 │       └── cross_endpoint.py          Figure 6
+├── plug-and-play/                     installable package "fadebench": the four measures and recovery summaries for any paired ROIs (see its README)
 ├── docs/                              pipeline.md (this file) and outputs.md
 └── metadata/
     ├── roi_eligibility_manifest.csv   every candidate ROI with its eligibility flags (written by roi_eligibility.py)
@@ -99,6 +103,9 @@ interface of any script.
   pyvips, OpenCV, matplotlib, seaborn, ...). `geopandas` is pinned so
   that installing Trident keeps the numpy 1.23.5 stack that torch-staintools
   needs.
+- The plug-and-play package is installed into this environment with
+  `pip install --no-deps ./plug-and-play`: the environment already holds its
+  dependencies, and a full install would add a second OpenCV package.
 - The `fadebench` environment runs every in-repository script except
   `registration.py`, which needs a VALIS environment of its own. CellViT-Plus-Plus
   runs in its own installation; this repository prepares its inputs and evaluates
@@ -146,7 +153,7 @@ $FADEBENCH_DATA_ROOT/
   float32 vector (the mean of the tile embeddings) and the attributes `case_id`,
   `x`, `y`, `n_tiles`.
 - The split CSV, expected at `train_val_test_split/train_val_test_split.csv`
-  under the repository root (git-ignored, not distributed), has one row per case
+  under the repository root (git-ignored, not in this repository), has one row per case
   with the columns `case_ID` and `split` (`train` / `val` / `test`); other
   columns are ignored.
 - The staining-year CSV of `analysis/slide_age.py`, expected at
