@@ -18,7 +18,7 @@ measures to the CellViT one, and a separate step relates the colour difference
 of cohorts 1 and 3 to the year each slide was stained.
 
 The [FadeBench Explorer](https://cbhindex.github.io/fadebench-explorer/) web
-page compares 13 example regions of interest before and after restaining, with
+page compares 12 example regions of interest before and after restaining, with
 the five normalisations and the CellViT nucleus outlines, and walks through the
 results on the four measures.
 
